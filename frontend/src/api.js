@@ -1,13 +1,23 @@
-const API_BASE = '/api'
+
+const BACKEND_URL = import.meta.env.VITE_API_BASE_URL || ''
+const API_BASE = `${BACKEND_URL.replace(/\/$/, '')}/api`
 
 async function request(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, options)
   const contentType = res.headers.get('content-type') || ''
-  const data = contentType.includes('application/json') ? await res.json() : await res.text()
+  const data = contentType.includes('application/json')
+    ? await res.json()
+    : await res.text()
+
   if (!res.ok) {
-    const message = typeof data === 'object' && data?.detail ? data.detail : 'Request failed'
+    const message =
+      typeof data === 'object' && data?.detail
+        ? data.detail
+        : 'Request failed'
+
     throw new Error(message)
   }
+
   return data
 }
 
@@ -18,6 +28,7 @@ export const api = {
     const formData = new FormData()
     formData.append('domain', domain)
     formData.append('file', file)
+
     return request('/attempts/screen-resume', {
       method: 'POST',
       body: formData,
@@ -27,7 +38,9 @@ export const api = {
   getAttempt: (attemptId) => request(`/attempts/${attemptId}`),
 
   startAptitude: (attemptId) =>
-    request(`/attempts/${attemptId}/aptitude/start`, { method: 'POST' }),
+    request(`/attempts/${attemptId}/aptitude/start`, {
+      method: 'POST',
+    }),
 
   submitAptitude: (attemptId, answers) =>
     request(`/attempts/${attemptId}/aptitude/submit`, {
@@ -37,7 +50,9 @@ export const api = {
     }),
 
   startCoding: (attemptId) =>
-    request(`/attempts/${attemptId}/coding/start`, { method: 'POST' }),
+    request(`/attempts/${attemptId}/coding/start`, {
+      method: 'POST',
+    }),
 
   runCodingSample: (attemptId, payload) =>
     request(`/attempts/${attemptId}/coding/run`, {
@@ -54,7 +69,9 @@ export const api = {
     }),
 
   startHr: (attemptId) =>
-    request(`/attempts/${attemptId}/hr/start`, { method: 'POST' }),
+    request(`/attempts/${attemptId}/hr/start`, {
+      method: 'POST',
+    }),
 
   submitHrAnswer: (attemptId, answer) =>
     request(`/attempts/${attemptId}/hr/answer`, {
@@ -67,7 +84,11 @@ export const api = {
     request(`/attempts/${attemptId}/violation`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ violation_type: violationType, stage, details }),
+      body: JSON.stringify({
+        violation_type: violationType,
+        stage,
+        details,
+      }),
     }),
 
   terminateAttempt: (attemptId, reason) =>
@@ -80,7 +101,10 @@ export const api = {
   getAdminDashboard: () => request('/admin/dashboard'),
 
   authorizeResume: (attemptId) =>
-    request(`/admin/attempts/${attemptId}/authorize-resume`, { method: 'POST' }),
+    request(`/admin/attempts/${attemptId}/authorize-resume`, {
+      method: 'POST',
+    }),
 
-  getExportUrl: (format = 'csv') => `${API_BASE}/admin/export?format=${format}`,
+  getExportUrl: (format = 'csv') =>
+    `${API_BASE}/admin/export?format=${format}`,
 }
