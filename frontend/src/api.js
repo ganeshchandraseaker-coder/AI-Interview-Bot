@@ -1,6 +1,5 @@
 
-const BACKEND_URL = import.meta.env.VITE_API_BASE_URL || ''
-const API_BASE = `${BACKEND_URL.replace(/\/$/, '')}/api`
+const API_BASE = 'https://ai-interview-bot-r8e4.onrender.com/api'
 
 async function request(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, options)
