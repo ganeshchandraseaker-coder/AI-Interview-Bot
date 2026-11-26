@@ -296,19 +296,24 @@ def submit_aptitude(attempt_id: str, payload: AptitudeSubmitRequest):
         now = utc_now_iso()
         passed = evaluation["passed"]
         next_stage = "CODING_READY" if passed else "FINAL_RESULT"
-        next_status = "IN_PROGRESS" if passed else "COMPLETED"
+        next_status = "IN_PROGRESS" if passed else "TERMINATED"
         final_result = None if passed else "FAIL"
 
         row_dict = dict(row)
         row_dict["aptitude_score"] = evaluation["score"]
         overall = None if passed else _compute_overall_score(row_dict)
+        termination_reason = (
+            None
+            if passed
+            else f"Failed Round 1 (Aptitude) with a score of {evaluation['score']}%; passing score is 60%."
+        )
 
         conn.execute(
             """
             UPDATE attempts
             SET aptitude_answers_json = ?, aptitude_submitted_at = ?, aptitude_score = ?,
                 aptitude_passed = ?, aptitude_feedback_json = ?, current_stage = ?,
-                status = ?, final_result = ?, overall_score = ?, updated_at = ?
+                status = ?, final_result = ?, overall_score = ?, termination_reason = ?, updated_at = ?
             WHERE id = ?
             """,
             (
@@ -321,6 +326,7 @@ def submit_aptitude(attempt_id: str, payload: AptitudeSubmitRequest):
                 next_status,
                 final_result,
                 overall,
+                termination_reason,
                 now,
                 attempt_id,
             ),
@@ -443,19 +449,24 @@ def submit_coding(attempt_id: str, payload: CodingSubmitRequest):
         }
 
         next_stage = "HR_READY" if passed else "FINAL_RESULT"
-        next_status = "IN_PROGRESS" if passed else "COMPLETED"
+        next_status = "IN_PROGRESS" if passed else "TERMINATED"
         final_result = None if passed else "FAIL"
 
         row_dict = dict(row)
         row_dict["coding_score"] = overall_coding_score
         overall = None if passed else _compute_overall_score(row_dict)
+        termination_reason = (
+            None
+            if passed
+            else f"Failed Round 2 (Coding) with a score of {overall_coding_score}%; passing score is 60%."
+        )
 
         conn.execute(
             """
             UPDATE attempts
             SET coding_submissions_json = ?, coding_score = ?, coding_passed = ?,
                 coding_feedback_json = ?, current_stage = ?, status = ?,
-                final_result = ?, overall_score = ?, updated_at = ?
+                final_result = ?, overall_score = ?, termination_reason = ?, updated_at = ?
             WHERE id = ?
             """,
             (
@@ -467,6 +478,7 @@ def submit_coding(attempt_id: str, payload: CodingSubmitRequest):
                 next_status,
                 final_result,
                 overall,
+                termination_reason,
                 now,
                 attempt_id,
             ),
@@ -597,10 +609,10 @@ def log_violation(attempt_id: str, payload: ViolationRequest):
                 """
                 UPDATE attempts
                 SET violation_count = ?, status = 'TERMINATED', final_result = 'TERMINATED',
-                    termination_reason = ?, updated_at = ?
+                    termination_reason = ?, overall_score = ?, updated_at = ?
                 WHERE id = ?
                 """,
-                (new_count, reason, now, attempt_id),
+                (new_count, reason, _compute_overall_score(dict(row)), now, attempt_id),
             )
         else:
             conn.execute(
@@ -642,10 +654,10 @@ async def terminate_attempt(attempt_id: str, request: Request):
                 """
                 UPDATE attempts
                 SET status = 'TERMINATED', final_result = 'TERMINATED',
-                    termination_reason = ?, updated_at = ?
+                    termination_reason = ?, overall_score = ?, updated_at = ?
                 WHERE id = ?
                 """,
-                (reason, now, attempt_id),
+                (reason, _compute_overall_score(dict(row)), now, attempt_id),
             )
 
         updated = _get_attempt_or_404(conn, attempt_id)

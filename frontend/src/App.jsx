@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import Navbar from './components/Navbar'
 import ProgressTracker from './components/ProgressTracker'
-import ExamMonitor from './components/ExamMonitor'
+import ExamMonitor, { exitExamFullscreen } from './components/ExamMonitor'
 import DomainResumeStage from './components/DomainResumeStage'
 import AptitudeStage from './components/AptitudeStage'
 import CodingStage from './components/CodingStage'
@@ -18,6 +18,10 @@ export default function App() {
   const [attempt, setAttempt] = useState(null)
   const [bootLoading, setBootLoading] = useState(true)
   const [bootError, setBootError] = useState('')
+  const [terminationSeconds, setTerminationSeconds] = useState(10)
+  const terminationStartedAtRef = useRef(null)
+  const terminationTimeoutRef = useRef(null)
+  const terminationIntervalRef = useRef(null)
 
   useEffect(() => {
     let active = true
@@ -63,16 +67,54 @@ export default function App() {
   }, [])
 
   const handleStartFresh = useCallback(() => {
-    if (attempt?.status === 'TERMINATED') return
+    if (terminationTimeoutRef.current) clearTimeout(terminationTimeoutRef.current)
+    if (terminationIntervalRef.current) clearInterval(terminationIntervalRef.current)
+    terminationTimeoutRef.current = null
+    terminationIntervalRef.current = null
+    terminationStartedAtRef.current = null
     localStorage.removeItem(STORAGE_KEY)
     setAttempt(null)
     setView('candidate')
-  }, [attempt?.status])
+    setTerminationSeconds(10)
+  }, [])
 
+  useEffect(() => {
+    if (attempt?.status !== 'TERMINATED') {
+      terminationStartedAtRef.current = null
+      return
+    }
+
+    setView('candidate')
+    exitExamFullscreen()
+    const startedAt =
+      terminationStartedAtRef.current?.attemptId === attempt.id
+        ? terminationStartedAtRef.current.startedAt
+        : Date.now()
+    terminationStartedAtRef.current = { attemptId: attempt.id, startedAt }
+    const updateCountdown = () => {
+      setTerminationSeconds(Math.max(0, Math.ceil((startedAt + 10000 - Date.now()) / 1000)))
+    }
+    updateCountdown()
+
+    const timeout = setTimeout(handleStartFresh, Math.max(0, startedAt + 10000 - Date.now()))
+    const interval = setInterval(updateCountdown, 250)
+    terminationTimeoutRef.current = timeout
+    terminationIntervalRef.current = interval
+
+    return () => {
+      clearTimeout(timeout)
+      clearInterval(interval)
+      if (terminationTimeoutRef.current === timeout) terminationTimeoutRef.current = null
+      if (terminationIntervalRef.current === interval) terminationIntervalRef.current = null
+    }
+  }, [attempt?.id, attempt?.status, handleStartFresh])
+
+  const isTerminated = attempt?.status === 'TERMINATED'
   const isExamLocked = Boolean(
-    attempt &&
-      attempt.status === 'IN_PROGRESS' &&
-      ['APTITUDE', 'CODING', 'HR'].includes(attempt.current_stage)
+    isTerminated ||
+      (attempt &&
+        attempt.status === 'IN_PROGRESS' &&
+        ['APTITUDE', 'CODING', 'HR'].includes(attempt.current_stage))
   )
 
   const renderCandidateStage = () => {
@@ -103,7 +145,28 @@ export default function App() {
       )
     }
 
-    if (attempt.status === 'TERMINATED' || attempt.current_stage === 'FINAL_RESULT') {
+    if (attempt.status === 'TERMINATED') {
+      return (
+        <div className="bg-white border border-red-200 rounded-xl p-8 sm:p-10 text-center shadow-sm">
+          <h2 className="text-2xl font-bold text-red-800">Your Interview Has Been Terminated</h2>
+          {attempt.termination_reason && (
+            <p className="mt-3 text-sm text-slate-600">{attempt.termination_reason}</p>
+          )}
+          <p className="mt-5 text-sm font-medium text-slate-700">
+            Redirecting to Domain Selection in 10 seconds...
+          </p>
+          <div
+            className="mx-auto mt-3 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-2xl font-bold text-red-800"
+            role="timer"
+            aria-live="polite"
+          >
+            {terminationSeconds}
+          </div>
+        </div>
+      )
+    }
+
+    if (attempt.current_stage === 'FINAL_RESULT') {
       return (
         <FinalResultStage
           attempt={attempt}
@@ -157,7 +220,7 @@ export default function App() {
       />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {view === 'admin' ? (
+        {view === 'admin' && !isTerminated ? (
           <AdminDashboard
             onAttemptAuthorized={(updated) => {
               if (attempt?.id === updated.id) setAttempt(updated)
@@ -165,8 +228,12 @@ export default function App() {
           />
         ) : (
           <>
-            <ProgressTracker attempt={attempt} />
-            <ExamMonitor attempt={attempt} onAttemptUpdated={handleAttemptUpdated} />
+            {!isTerminated && (
+              <>
+                <ProgressTracker attempt={attempt} />
+                <ExamMonitor attempt={attempt} onAttemptUpdated={handleAttemptUpdated} />
+              </>
+            )}
             {renderCandidateStage()}
           </>
         )}
