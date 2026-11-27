@@ -193,7 +193,10 @@ async def screen_resume(domain: str = Form(...), file: UploadFile = File(...)):
     try:
         resume_text, page_count = extract_text_from_pdf(pdf_bytes)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Unable to parse PDF file: {exc}") from exc
+        raise HTTPException(
+            status_code=400,
+            detail="Unable to read this PDF. Please upload a valid, unencrypted, text-based PDF resume.",
+        ) from exc
 
     if len(resume_text.strip()) < 20:
         raise HTTPException(
@@ -204,12 +207,8 @@ async def screen_resume(domain: str = Form(...), file: UploadFile = File(...)):
     analysis = analyze_resume(resume_text, domain, page_count)
     attempt_id = f"ATT-{uuid.uuid4().hex[:8].upper()}"
     now = utc_now_iso()
-    eligible = analysis["eligible"]
-
-    current_stage = "APTITUDE_READY" if eligible else "RESUME_REJECTED"
-    status = "IN_PROGRESS" if eligible else "COMPLETED"
-    final_result = None if eligible else "NOT_ELIGIBLE"
-    overall_score = analysis["score"] if not eligible else None
+    current_stage = "APTITUDE_READY"
+    status = "IN_PROGRESS"
 
     with db_session() as conn:
         conn.execute(
@@ -226,12 +225,12 @@ async def screen_resume(domain: str = Form(...), file: UploadFile = File(...)):
                 file.filename,
                 resume_text[:20000],
                 analysis["score"],
-                1 if eligible else 0,
+                1,
                 serialize_json(analysis),
                 current_stage,
                 status,
-                final_result,
-                overall_score,
+                None,
+                None,
                 now,
                 now,
             ),
@@ -252,8 +251,11 @@ def start_aptitude(attempt_id: str):
     with db_session() as conn:
         row = _get_attempt_or_404(conn, attempt_id)
         _ensure_not_terminated(row)
-        if not row["resume_eligible"]:
-            raise HTTPException(status_code=403, detail="Resume screening score is below 80%. Aptitude Round is locked.")
+        if not row["resume_text"] or not row["resume_feedback_json"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Please upload and screen a readable PDF resume before starting the Aptitude Test.",
+            )
         if row["aptitude_submitted_at"]:
             raise HTTPException(status_code=400, detail="Aptitude Round has already been submitted.")
 
@@ -265,14 +267,21 @@ def start_aptitude(attempt_id: str):
             conn.execute(
                 """
                 UPDATE attempts
-                SET aptitude_questions_json = ?, aptitude_started_at = ?, current_stage = 'APTITUDE', updated_at = ?
+                SET aptitude_questions_json = ?, aptitude_started_at = ?, current_stage = 'APTITUDE',
+                    status = 'IN_PROGRESS', final_result = NULL, overall_score = NULL,
+                    resume_eligible = 1, updated_at = ?
                 WHERE id = ?
                 """,
                 (serialize_json(questions), started_at, utc_now_iso(), attempt_id),
             )
         elif row["current_stage"] != "APTITUDE":
             conn.execute(
-                "UPDATE attempts SET current_stage = 'APTITUDE', updated_at = ? WHERE id = ?",
+                """
+                UPDATE attempts
+                SET current_stage = 'APTITUDE', status = 'IN_PROGRESS', final_result = NULL,
+                    overall_score = NULL, resume_eligible = 1, updated_at = ?
+                WHERE id = ?
+                """,
                 (utc_now_iso(), attempt_id),
             )
 
@@ -671,7 +680,7 @@ def admin_dashboard():
         attempts = [_format_attempt_for_client(conn, r) for r in rows]
 
         total = len(attempts)
-        eligible = sum(1 for a in attempts if a["resume_eligible"])
+        eligible = sum(1 for a in attempts if a["resume_feedback"])
         apt_passed = sum(1 for a in attempts if a["aptitude_passed"] is True)
         apt_failed = sum(1 for a in attempts if a["aptitude_passed"] is False)
         cod_passed = sum(1 for a in attempts if a["coding_passed"] is True)

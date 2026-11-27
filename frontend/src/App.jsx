@@ -140,7 +140,6 @@ export default function App() {
           attempt={null}
           onAttemptCreated={handleAttemptCreated}
           onAttemptUpdated={handleAttemptUpdated}
-          onResetToNewUpload={handleStartFresh}
         />
       )
     }
@@ -183,7 +182,6 @@ export default function App() {
           attempt={attempt}
           onAttemptCreated={handleAttemptCreated}
           onAttemptUpdated={handleAttemptUpdated}
-          onResetToNewUpload={handleStartFresh}
         />
       )
     }

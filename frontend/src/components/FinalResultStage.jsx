@@ -96,8 +96,8 @@ export default function FinalResultStage({ attempt, onAttemptUpdated, onStartFre
             {
               title: 'Resume Screening',
               score: attempt.resume_score,
-              passed: attempt.resume_eligible,
-              cutoff: '80% cutoff',
+              passed: null,
+              cutoff: 'Informational matching score',
             },
             {
               title: 'Round 1: Aptitude',

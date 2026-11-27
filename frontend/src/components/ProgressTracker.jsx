@@ -27,7 +27,7 @@ export default function ProgressTracker({ attempt }) {
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {STEPS.map((step, idx) => {
           const isCompleted =
-            (idx === 0 && attempt?.resume_eligible) ||
+            (idx === 0 && Boolean(attempt?.resume_eligible || attempt?.resume_feedback)) ||
             (idx === 1 && attempt?.aptitude_passed === true) ||
             (idx === 2 && attempt?.coding_passed === true) ||
             (idx === 3 && attempt?.hr_score !== null && attempt?.hr_score !== undefined) ||

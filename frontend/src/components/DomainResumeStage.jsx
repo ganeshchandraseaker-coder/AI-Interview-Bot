@@ -3,8 +3,6 @@ import {
   Briefcase,
   UploadCloud,
   FileText,
-  CheckCircle2,
-  XCircle,
   AlertCircle,
   ArrowRight,
   ShieldCheck,
@@ -17,7 +15,6 @@ export default function DomainResumeStage({
   attempt,
   onAttemptCreated,
   onAttemptUpdated,
-  onResetToNewUpload,
 }) {
   const [selectedDomain, setSelectedDomain] = useState(attempt?.domain || '')
   const [file, setFile] = useState(null)
@@ -56,16 +53,14 @@ export default function DomainResumeStage({
       const updated = await api.startAptitude(attempt.id)
       onAttemptUpdated(updated)
     } catch (err) {
-      setError(err.message || 'Could not start Aptitude Round.')
+      setError(err.message || 'Could not start Aptitude Test.')
     } finally {
       setStartingAptitude(false)
     }
   }
 
-  // Show screening result view if attempt already exists in RESUME_REJECTED or APTITUDE_READY
   if (attempt && attempt.resume_feedback) {
-    const rf = attempt.resume_feedback
-    const eligible = attempt.resume_eligible
+    const feedback = attempt.resume_feedback
 
     return (
       <div className="space-y-6">
@@ -78,88 +73,53 @@ export default function DomainResumeStage({
               <h2 className="text-xl font-bold text-navy-900">{attempt.domain}</h2>
               <p className="text-sm text-slate-600 mt-1">
                 File: <span className="font-medium text-slate-800">{attempt.resume_filename}</span> •{' '}
-                {rf.page_count} page(s) • {rf.word_count} words extracted
+                {feedback.page_count} page(s) • {feedback.word_count} words extracted
               </p>
             </div>
 
             <div className="text-right">
-              <div
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border font-bold text-2xl ${
-                  eligible
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-red-50 border-red-200 text-red-800'
-                }`}
-              >
-                {eligible ? <CheckCircle2 className="w-6 h-6" /> : <XCircle className="w-6 h-6" />}
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-blue-200 bg-blue-50 text-navy-900 font-bold text-2xl">
                 <span>{attempt.resume_score} / 100</span>
               </div>
-              <p className="text-xs text-slate-500 mt-1">Minimum Eligibility: 80%</p>
+              <p className="text-xs text-slate-500 mt-1">Resume matching score</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 my-5">
-            {[
-              { label: 'Domain Skills', val: rf.breakdown.skills_relevance },
-              { label: 'Projects & Impact', val: rf.breakdown.projects_experience },
-              { label: 'Education', val: rf.breakdown.education },
-              { label: 'Structure & Clarity', val: rf.breakdown.structure_clarity },
-            ].map((item) => (
-              <div key={item.label} className="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
-                <p className="text-xs font-medium text-slate-500">{item.label}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 my-5">
+            {Object.entries(feedback.breakdown || {}).map(([key, item]) => (
+              <div key={key} className="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+                <p className="text-xs font-medium text-slate-500">{item.label || key}</p>
                 <p className="text-lg font-bold text-navy-900 mt-1">
-                  {item.val.score} <span className="text-xs font-normal text-slate-500">/ {item.val.max}</span>
+                  {item.score} <span className="text-xs font-normal text-slate-500">/ {item.max}</span>
                 </p>
               </div>
             ))}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
-            <div className="border border-slate-200 rounded-lg p-4">
-              <h3 className="text-sm font-semibold text-navy-900 mb-2">Matched Domain Skills</h3>
-              <div className="flex flex-wrap gap-1.5">
-                {rf.skills_found?.length ? (
-                  rf.skills_found.map((skill) => (
-                    <span
-                      key={skill}
-                      className="px-2.5 py-1 rounded-md text-xs font-medium bg-blue-50 text-navy-900 border border-blue-200"
-                    >
-                      {skill}
-                    </span>
-                  ))
-                ) : (
-                  <p className="text-xs text-slate-500">No domain keywords matched.</p>
-                )}
-              </div>
+            <FeedbackSection title="Strong Points" items={feedback.strong_points} />
+            <FeedbackSection title="Weak Points" items={feedback.weak_points} />
+            <FeedbackSection title="Education Detected" items={feedback.education_detected} />
+            <FeedbackSection title="Internship & Experience Detected" items={feedback.experience_detected} />
+            <FeedbackSection title="Certifications Detected" items={feedback.certifications_detected} />
+            <FeedbackSection
+              title="Project Experience Assessment"
+              items={[feedback.project_experience_assessment, ...(feedback.project_evidence || [])].filter(Boolean)}
+            />
+            <FeedbackSection title="Skills to Improve" items={feedback.skills_to_improve} />
+            <FeedbackSection title="Improvement Suggestions" items={feedback.improvement_suggestions} />
+            <FeedbackSection title="Resume Formatting Improvements" items={feedback.resume_formatting_improvements} />
+            <FeedbackSection title="Domain-Specific Learning Recommendations" items={feedback.domain_learning_recommendations} />
+            <FeedbackSection title="Recommended Projects" items={feedback.recommended_projects} />
+          </div>
 
-              {rf.missing_recommended_skills?.length > 0 && (
-                <>
-                  <h4 className="text-xs font-semibold text-slate-600 mt-4 mb-1.5">
-                    Recommended Skills to Highlight
-                  </h4>
-                  <div className="flex flex-wrap gap-1.5">
-                    {rf.missing_recommended_skills.map((skill) => (
-                      <span
-                        key={skill}
-                        className="px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-600 border border-slate-200"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="border border-slate-200 rounded-lg p-4">
-              <h3 className="text-sm font-semibold text-navy-900 mb-2">
-                {eligible ? 'Screening Feedback' : 'Improvement Suggestions'}
-              </h3>
-              <ul className="space-y-2 text-sm text-slate-700 list-disc pl-4">
-                {rf.improvement_suggestions?.map((tip, idx) => (
-                  <li key={idx}>{tip}</li>
-                ))}
-              </ul>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
+            <SkillList title="Matched Domain Skills" skills={feedback.skills_found} />
+            <SkillList
+              title="Missing Technical Skills"
+              skills={feedback.missing_skills || feedback.missing_recommended_skills}
+            />
+            <SkillList title="Suggested Technologies to Learn" skills={feedback.suggested_technologies_to_learn} />
           </div>
 
           {error && (
@@ -170,38 +130,21 @@ export default function DomainResumeStage({
           )}
 
           <div className="mt-6 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
-            {eligible ? (
-              <>
-                <div className="flex items-start gap-2.5 text-xs text-slate-600 max-w-xl">
-                  <ShieldCheck className="w-5 h-5 text-navy-700 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>Exam Proctoring Notice:</strong> Starting Round 1 enables fullscreen mode, tab-switch, and window visibility monitoring. Exiting the exam or closing the browser marks the attempt as <strong>TERMINATED</strong>.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  disabled={startingAptitude}
-                  onClick={handleStartAptitude}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-navy-900 hover:bg-navy-700 text-white font-semibold text-sm disabled:opacity-60"
-                >
-                  <span>{startingAptitude ? 'Starting Round 1...' : 'Start Round 1: Aptitude Test'}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="text-sm text-red-700 font-medium">
-                  Score below 80%. Aptitude Round remains locked. Update your resume using the suggestions above and try again.
-                </p>
-                <button
-                  type="button"
-                  onClick={onResetToNewUpload}
-                  className="px-4 py-2 rounded-lg bg-navy-900 hover:bg-navy-700 text-white text-sm font-semibold"
-                >
-                  Upload Improved Resume
-                </button>
-              </>
-            )}
+            <div className="flex items-start gap-2.5 text-xs text-slate-600 max-w-xl">
+              <ShieldCheck className="w-5 h-5 text-navy-700 shrink-0 mt-0.5" />
+              <span>
+                <strong>Exam Proctoring Notice:</strong> Starting the test enables fullscreen mode, tab-switch, and window visibility monitoring. Exiting the exam or closing the browser marks the attempt as <strong>TERMINATED</strong>.
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={startingAptitude}
+              onClick={handleStartAptitude}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-navy-900 hover:bg-navy-700 text-white font-semibold text-sm disabled:opacity-60"
+            >
+              <span>{startingAptitude ? 'Starting Aptitude Test...' : 'Start Aptitude Test'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>
@@ -277,6 +220,7 @@ export default function DomainResumeStage({
             className="hidden"
             onChange={(e) => {
               setFile(e.target.files?.[0] || null)
+              e.target.value = ''
               setError('')
             }}
           />
@@ -302,11 +246,44 @@ export default function DomainResumeStage({
             disabled={loading || !selectedDomain || !file}
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-navy-900 hover:bg-navy-700 text-white font-semibold text-sm disabled:opacity-50"
           >
-            <span>{loading ? 'Analyzing Resume...' : 'Analyze Resume & Check Eligibility'}</span>
+            <span>{loading ? 'Analyzing Resume...' : 'Analyze Resume'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </form>
+    </div>
+  )
+}
+
+function FeedbackSection({ title, items = [] }) {
+  return (
+    <div className="border border-slate-200 rounded-lg p-4">
+      <h3 className="text-sm font-semibold text-navy-900 mb-2">{title}</h3>
+      {items.length ? (
+        <ul className="space-y-2 text-sm text-slate-700 list-disc pl-4">
+          {items.map((item, index) => <li key={`${title}-${index}`}>{item}</li>)}
+        </ul>
+      ) : (
+        <p className="text-xs text-slate-500">No specific items detected.</p>
+      )}
+    </div>
+  )
+}
+
+function SkillList({ title, skills = [] }) {
+  return (
+    <div className="border border-slate-200 rounded-lg p-4">
+      <h3 className="text-sm font-semibold text-navy-900 mb-2">{title}</h3>
+      <div className="flex flex-wrap gap-1.5">
+        {skills.length ? skills.map((skill) => (
+          <span
+            key={`${title}-${skill}`}
+            className="px-2.5 py-1 rounded-md text-xs font-medium bg-blue-50 text-navy-900 border border-blue-200"
+          >
+            {skill}
+          </span>
+        )) : <p className="text-xs text-slate-500">No items detected.</p>}
+      </div>
     </div>
   )
 }

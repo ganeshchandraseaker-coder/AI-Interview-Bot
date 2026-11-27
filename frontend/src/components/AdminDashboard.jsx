@@ -99,7 +99,7 @@ export default function AdminDashboard({ onAttemptAuthorized }) {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
         {[
           { label: 'Total Attempts', value: summary.total_attempts ?? 0, icon: Users },
-          { label: 'Eligible (Resume 80%+)', value: summary.eligible_candidates ?? 0, icon: CheckCircle2 },
+          { label: 'Resume screenings completed', value: summary.eligible_candidates ?? 0, icon: CheckCircle2 },
           { label: 'Aptitude Passed', value: `${summary.aptitude_passed ?? 0} / ${(summary.aptitude_passed ?? 0) + (summary.aptitude_failed ?? 0)}`, icon: CheckCircle2 },
           { label: 'Coding Passed', value: `${summary.coding_passed ?? 0} / ${(summary.coding_passed ?? 0) + (summary.coding_failed ?? 0)}`, icon: CheckCircle2 },
           { label: 'HR Passed', value: `${summary.hr_passed ?? 0} / ${(summary.hr_passed ?? 0) + (summary.hr_failed ?? 0)}`, icon: CheckCircle2 },

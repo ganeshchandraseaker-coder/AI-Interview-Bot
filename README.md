@@ -13,8 +13,9 @@ No candidate registration is required (no name, email, phone, college, or depart
 1. **Domain Selection & PDF Resume Upload**
    - 7 placement domains: Python Developer, Java Developer, Full Stack Developer, Web Developer, Data Science, Artificial Intelligence & Machine Learning, Software Testing.
    - Real PDF text extraction using **PyMuPDF (`fitz`)**.
-   - Transparent rubric scoring out of 100 across domain skills (50 pts), projects & impact (25 pts), education (15 pts), and structure/completeness (10 pts).
-   - **80% or above** unlocks Round 1 (Aptitude); below 80% keeps the test locked and displays tailored improvement suggestions.
+   - Resume matching score based on extracted domain skills, education, projects, internship/work experience, certifications, and resume structure.
+   - Screening feedback includes detected strengths, gaps, suggested technologies, project ideas, formatting tips, and domain-specific learning recommendations.
+   - Every successfully screened, readable PDF unlocks Round 1 (Aptitude), regardless of the matching score.
 
 2. **Round 1 – Aptitude Test**
    - 10 multiple-choice questions sampled across Quantitative Aptitude, Logical Reasoning, and Verbal Ability.
